@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ChatAI Ultra</title>
+<style>
+/* ======================= GLOBAL STYLE ======================= */
+body{
+margin:0;
+font-family:Arial,Helvetica,sans-serif;
+background:linear-gradient(135deg,#ffffff,#eafcff,#dff6ff);
+height:100vh;
+overflow:hidden;
+color:#111;
+}
+
+/* ======================= TOP BAR ======================= */
+.topbar{
+position:fixed;
+top:0;
+left:0;
+right:0;
+height:60px;
+background:linear-gradient(90deg,#ffffff,#e6faff);
+border-bottom:2px solid #ccefff;
+display:flex;
+align-items:center;
+justify-content:center;
+font-weight:bold;
+font-size:18px;
+box-shadow:0 5px 20px rgba(0,180,255,0.1);
+z-index:10;
+}
+
+/* ======================= MAIN LAYOUT ======================= */
+.container{
+display:flex;
+height:100vh;
+padding-top:60px;
+}
+
+/* ======================= LEFT SIDEBAR ======================= */
+.sidebar{
+width:260px;
+background:#fff;
+border-right:2px solid #d6f3ff;
+display:flex;
+flex-direction:column;
+animation:slide 0.4s ease;
+}
+
+@keyframes slide{
+from{transform:translateX(-100%);}
+to{transform:translateX(0);}
+}
+
+.sidebar-header{
+padding:10px;
+font-weight:bold;
+text-align:center;
+color:#00aacc;
+}
+
+.chat-list{
+flex:1;
+overflow-y:auto;
+padding:10px;
+}
+
+.chat-item{
+display:flex;
+justify-content:space-between;
+align-items:center;
+padding:10px;
+border-radius:12px;
+border:1px solid #dff6ff;
+margin-bottom:8px;
+cursor:pointer;
+transition:0.3s;
+background:#f9fdff;
+}
+
+.chat-item:hover{
+background:#e6f7ff;
+transform:scale(1.02);
+}
+
+.delete{
+background:red;
+color:#fff;
+border:none;
+border-radius:8px;
+padding:4px 8px;
+cursor:pointer;
+}
+
+.new-chat{
+padding:10px;
+background:linear-gradient(90deg,#00d4ff,#00aaff);
+color:white;
+border:none;
+cursor:pointer;
+font-weight:bold;
+}
+
+/* ======================= RIGHT PANEL ======================= */
+.right-panel{
+position:absolute;
+right:0;
+top:60px;
+width:260px;
+height:calc(100vh - 60px);
+background:#fff;
+border-left:2px solid #dff6ff;
+transform:translateX(100%);
+transition:0.4s;
+overflow-y:auto;
+}
+
+.right-panel.open{
+transform:translateX(0);
+}
+
+.folder-item{
+padding:10px;
+border-bottom:1px solid #e6f7ff;
+}
+
+/* ======================= CHAT AREA ======================= */
+.chat-area{
+flex:1;
+display:flex;
+flex-direction:column;
+}
+
+.chat-box{
+flex:1;
+padding:20px;
+overflow-y:auto;
+}
+
+.message{
+max-width:70%;
+padding:10px;
+margin:10px;
+border-radius:12px;
+animation:pop 0.2s ease;
+}
+
+@keyframes pop{
+from{transform:scale(0.9);opacity:0;}
+to{transform:scale(1);opacity:1;}
+}
+
+.user{
+background:#d9f2ff;
+margin-left:auto;
+}
+
+.bot{
+background:#ffffff;
+border:1px solid #ccefff;
+}
+
+/* ======================= INPUT ======================= */
+.input-bar{
+display:flex;
+padding:10px;
+border-top:2px solid #dff6ff;
+background:#fff;
+align-items:center;
+}
+
+.input-bar input{
+flex:1;
+padding:12px;
+border-radius:10px;
+border:1px solid #ccefff;
+outline:none;
+}
+
+.send-btn{
+margin-left:10px;
+background:linear-gradient(90deg,#00d4ff,#00aaff);
+color:#fff;
+border:none;
+padding:10px 15px;
+border-radius:10px;
+cursor:pointer;
+}
+
+.folder-btn{
+margin-left:10px;
+background:#e6f7ff;
+border:1px solid #ccefff;
+padding:10px;
+border-radius:10px;
+cursor:pointer;
+}
+
+/* ======================= WELCOME ======================= */
+.welcome{
+text-align:center;
+margin-top:40px;
+font-size:20px;
+color:#00aacc;
+}
+
+</style>
+</head>
+<body>
+
+<div class="topbar">Witaj — Napisz coś do chatu a AI odpowie 🤖</div>
+
+<div class="container">
+
+<!-- SIDEBAR -->
+<div class="sidebar">
+<div class="sidebar-header">Twoje Chaty</div>
+<div class="chat-list" id="chatList"></div>
+<button class="new-chat" onclick="newChat()">+ Nowy Chat</button>
+</div>
+
+<!-- CHAT -->
+<div class="chat-area">
+<div class="chat-box" id="chatBox">
+<div class="welcome">👋 Witaj! Zacznij rozmowę</div>
+</div>
+
+<div class="input-bar">
+<input id="input" placeholder="Napisz wiadomość...">
+<button class="folder-btn" onclick="togglePanel()">📁</button>
+<button class="send-btn" onclick="sendMessage()">➤</button>
+</div>
+</div>
+
+<!-- RIGHT PANEL -->
+<div class="right-panel" id="panel">
+<div class="folder-item">📷 Folder obrazów</div>
+<input type="file" id="imgUpload" multiple>
+</div>
+
+</div>
+
+<script>
+let chats=[];
+let current=0;
+
+function newChat(){
+chats.push({name:"Nowy Chat",messages:[]});
+current=chats.length-1;
+render();
+}
+
+function render(){
+let list=document.getElementById("chatList");
+list.innerHTML="";
+
+chats.forEach((c,i)=>{
+let div=document.createElement("div");
+div.className="chat-item";
+div.innerHTML=`${c.name} <button class='delete' onclick='del(${i})'>X</button>`;
+div.onclick=()=>{current=i;draw();};
+list.appendChild(div);
+});
+
+draw();
+}
+
+function del(i){chats.splice(i,1);render();}
+
+function draw(){
+let box=document.getElementById("chatBox");
+box.innerHTML="";
+(chats[current].messages||[]).forEach(m=>{
+let d=document.createElement("div");
+d.className="message "+m.type;
+d.innerText=m.text;
+box.appendChild(d);
+});
+}
+
+// =================== "GOOGLE STYLE AI" ===================
+function searchEngine(text){
+text=text.toLowerCase();
+
+if(text.includes("europa")){
+return "Oto kraje Europy: Polska — Niemcy — Francja — Hiszpania — Włochy — Norwegia — Szwecja — Finlandia — Grecja — Portugalia — Czechy — Austria — Belgia — Holandia — Szwajcaria\nCzy chcesz więcej informacji o którymś kraju? 😊";
+}
+
+if(text.includes("piłka")){
+return "Piłka nożna ⚽ to sport drużynowy gdzie gra się 11 vs 11...";
+}
+
+if(text.includes("programowanie")){
+return "Programowanie 💻 to proces tworzenia aplikacji w językach takich jak JS, Python...";
+}
+
+return "Znalazłem informacje: " + text + " — (AI symulacja wyszukiwarki 🔎)";
+}
+
+function sendMessage(){
+let input=document.getElementById("input");
+let text=input.value;
+if(!text) return;
+
+if(!chats[current].name || chats[current].name=="Nowy Chat"){
+chats[current].name=text.slice(0,20);
+render();
+}
+
+chats[current].messages.push({type:"user",text});
+
+setTimeout(()=>{
+let reply=searchEngine(text);
+chats[current].messages.push({type:"bot",text:reply});
+draw();
+},500);
+
+input.value="";
+draw();
+}
+
+function togglePanel(){
+document.getElementById("panel").classList.toggle("open");
+}
+
+newChat();
+</script>
+
+</body>
+</html>
